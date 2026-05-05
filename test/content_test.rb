@@ -147,6 +147,70 @@ class ContentStringTest < Sablon::TestCase
   end
 end
 
+class ContentParagraphsTest < Sablon::TestCase
+  include XmlContentTestSetup
+
+  def test_registered_type_builds_paragraphs_object
+    content = Sablon.content(:paragraphs, "hello")
+    assert_instance_of Sablon::Content::Paragraphs, content
+    assert_equal "hello", content.string
+  end
+
+  def test_does_not_auto_wrap_via_content_wrap
+    assert_equal false, Sablon::Content::Paragraphs.wraps?("any value")
+  end
+
+  def test_coerces_value_to_string
+    Sablon.content(:paragraphs, 42).append_to @paragraph, @node, @env
+
+    output = <<-XML.strip
+      <w:p><w:r><w:t>template</w:t><w:t>42</w:t></w:r></w:p><w:p>AFTER</w:p>
+    XML
+    assert_xml_equal output, @document
+  end
+
+  def test_single_line_appends_in_same_paragraph
+    Sablon.content(:paragraphs, "same paragraph").append_to @paragraph, @node, @env
+
+    output = <<-XML.strip
+      <w:p><w:r><w:t>template</w:t><w:t>same paragraph</w:t></w:r></w:p><w:p>AFTER</w:p>
+    XML
+    assert_xml_equal output, @document
+  end
+
+  def test_newlines_create_new_paragraphs
+    Sablon.content(:paragraphs, "first line\nsecond line").append_to @paragraph, @node, @env
+
+    output = '<w:p><w:r><w:t>template</w:t><w:t>first line</w:t></w:r></w:p>' \
+             '<w:p><w:r><w:t>second line</w:t></w:r></w:p>' \
+             '<w:p>AFTER</w:p>'
+    assert_xml_equal output, @document
+  end
+
+  def test_crlf_splits_like_line_feed
+    Sablon.content(:paragraphs, "a\r\nb").append_to @paragraph, @node, @env
+
+    output = '<w:p><w:r><w:t>template</w:t><w:t>a</w:t></w:r></w:p>' \
+             '<w:p><w:r><w:t>b</w:t></w:r></w:p>' \
+             '<w:p>AFTER</w:p>'
+    assert_xml_equal output, @document
+  end
+
+  def test_preserves_whitespace_when_needed
+    Sablon.content(:paragraphs, "  spaced  \n trailing ").append_to @paragraph, @node, @env
+
+    output = '<w:p><w:r><w:t>template</w:t><w:t xml:space="preserve">  spaced  </w:t></w:r></w:p>' \
+             '<w:p><w:r><w:t xml:space="preserve"> trailing </w:t></w:r></w:p>' \
+             '<w:p>AFTER</w:p>'
+    assert_xml_equal output, @document
+  end
+
+  def test_blank_paragraphs_does_not_change_document
+    Sablon.content(:paragraphs, '').append_to @paragraph, @node, @env
+    assert_xml_equal @template_text, @document
+  end
+end
+
 class ContentWordMLTest < Sablon::TestCase
   include XmlContentTestSetup
 
